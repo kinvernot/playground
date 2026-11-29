@@ -25,11 +25,14 @@ try{const data=JSON.parse(localStorage.getItem('invernot_fun_race_v1'));if(data&
 catch(error){storageAvailable=false;}
 function save(){try{localStorage.setItem('invernot_fun_race_v1',JSON.stringify(records));}catch(error){storageAvailable=false;}}
 const format=seconds=>{const tenths=Math.floor(Math.max(0,seconds)*10);return `${Math.floor(tenths/600)}:${String(Math.floor(tenths/10)%60).padStart(2,'0')}.${tenths%10}`;};
+// La cámara mira hacia +Z, así que la derecha en pantalla corresponde a -X.
+const SCREEN_TO_WORLD_X=-1;
 function clearInput(){keys.clear();runPointers.clear();steerPointers.clear();canvasPointer=null;desiredX=null;document.querySelectorAll('[data-hold]').forEach(b=>b.setAttribute('aria-pressed','false'));}
 function runningInput(){return keys.has('Space')||keys.has('ArrowUp')||keys.has('KeyW')||runPointers.size>0||canvasPointer!==null;}
 function input(dt){
  let steer=(keys.has('ArrowRight')||keys.has('KeyD')?1:0)-(keys.has('ArrowLeft')||keys.has('KeyA')?1:0);
  for(const value of steerPointers.values())steer+=value;
+ steer*=SCREEN_TO_WORLD_X;
  if(!steer&&desiredX!==null)steer=clamp((desiredX-race.runners[0].x)/(4*dt),-1,1);
  return {run:runningInput(),steer:clamp(steer,-1,1)};
 }
@@ -132,7 +135,7 @@ function updateHud(){
 }
 function acceptInput(){return !paused&&!contextLost&&overlay.hidden&&['countdown','racing'].includes(race.phase);}
 canvas.addEventListener('pointerdown',event=>{if(!acceptInput()||canvasPointer!==null||event.button>0)return;event.preventDefault();canvasPointer=event.pointerId;pointerX=event.clientX;desiredX=race.runners[0].x;canvas.setPointerCapture(event.pointerId);});
-canvas.addEventListener('pointermove',event=>{if(event.pointerId!==canvasPointer||!acceptInput())return;desiredX=clamp(desiredX+(event.clientX-pointerX)*6/Math.min(innerWidth,650),-R.TRACK_LIMIT,R.TRACK_LIMIT);pointerX=event.clientX;});
+canvas.addEventListener('pointermove',event=>{if(event.pointerId!==canvasPointer||!acceptInput())return;desiredX=clamp(desiredX+(event.clientX-pointerX)*SCREEN_TO_WORLD_X*6/Math.min(innerWidth,650),-R.TRACK_LIMIT,R.TRACK_LIMIT);pointerX=event.clientX;});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>{if(e.pointerId===canvasPointer){canvasPointer=null;desiredX=null;}});
 document.querySelectorAll('[data-hold]').forEach(button=>{
  button.addEventListener('pointerdown',event=>{if(!acceptInput()||event.button>0)return;event.preventDefault();button.setPointerCapture(event.pointerId);button.setAttribute('aria-pressed','true');if(button.dataset.hold==='run')runPointers.add(event.pointerId);else steerPointers.set(event.pointerId,button.dataset.hold==='left'?-1:1);});

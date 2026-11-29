@@ -1,27 +1,41 @@
-﻿<!DOCTYPE html>
-
+<!doctype html>
 <html lang="es">
-    <head>
-        <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Pac-Man 3D</title>
-        <link rel="icon" type="image/png" href="img/pacman_icon.png"/>
-        <link rel="stylesheet"  href="css/style.css">
-        <script type="text/javascript" src="libs/three.js"></script>
-        <script type="text/javascript" src="libs/jquery.js"></script>
-        <script type="text/javascript" src="libs/Tween.js"></script>
-        <script type="text/javascript" src="src/GameUtils.js"></script>
-        <script type="text/javascript" src="src/Character3D.js"></script>
-        <script type="text/javascript" src="src/Orientation.js"></script>
-        <script type="text/javascript" src="src/CellType.js"></script>
-        <script type="text/javascript" src="src/Wall.js"></script>
-        <script type="text/javascript" src="src/Dot.js"></script>
-        <script type="text/javascript" src="src/Scene.js"></script>
-        <script type="text/javascript" src="src/PacMan.js"></script>
-        <script type="text/javascript" src="src/Ghost.js"></script>
-    </head>
-    <body>
-        <div id="lives"></div>
-        <div id="Score"></div>
-        <div id="WebGL-Output"></div>
-    </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080e22">
+<title>Laberinto de Energía · Familia Invernot</title>
+<link rel="stylesheet" href="../../assets/navigation.css">
+<link rel="stylesheet" href="../../assets/games/game.css">
+<link rel="stylesheet" href="maze.css">
+<script src="maze.js" defer></script>
+</head>
+<body>
+<a class="invernot-home" href="../../index.html">← Volver al inicio</a>
+<main inert>
+  <header>
+    <h1>Laberinto de Energía</h1>
+    <p id="stats">Carga <span id="score">0</span> / <span id="total"></span></p>
+  </header>
+  <div class="actions">
+    <button id="sound" type="button" aria-pressed="true">Sonido</button>
+    <button id="pause" type="button" disabled>Pausa</button>
+  </div>
+  <canvas id="board" width="480" height="352" aria-label="Laberinto de energía"></canvas>
+  <div class="dpad" role="group" aria-label="Dirección">
+    <button class="up" type="button" data-direction="up" aria-label="Arriba">↑</button>
+    <button class="left" type="button" data-direction="left" aria-label="Izquierda">←</button>
+    <button class="down" type="button" data-direction="down" aria-label="Abajo">↓</button>
+    <button class="right" type="button" data-direction="right" aria-label="Derecha">→</button>
+  </div>
+</main>
+<div id="overlay">
+  <section class="panel" role="dialog" aria-modal="true" aria-labelledby="message">
+    <h2 id="message">Laberinto de Energía</h2>
+    <p id="instructions">Recoge todas las cargas y esquiva a los drones. Usa las flechas, WASD, los botones o desliza sobre el tablero.</p>
+    <button id="start" type="button">Jugar</button>
+  </section>
+</div>
+<noscript>Activa JavaScript para jugar.</noscript>
+</body>
 </html>
