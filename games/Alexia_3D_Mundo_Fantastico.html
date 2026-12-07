@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alexia 3D · Mundo Fantástico</title>
+<link rel="stylesheet" href="../assets/navigation.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#241b48;color:white;font:16px system-ui;overflow:hidden}
+canvas{display:block;touch-action:none}
+#hud{position:absolute;top:12px;left:12px;max-width:calc(100% - 24px);background:#241b48ed;padding:12px;border-radius:16px;pointer-events:none}
+h1,h2,p{margin:4px 0}
+h1{font-size:1.25rem}
+#msg{color:#ffdc91}
+#help{position:absolute;bottom:calc(66px + env(safe-area-inset-bottom));left:12px;right:12px;background:#241b48ed;padding:12px;border-radius:12px;text-align:center;pointer-events:none}
+#error{position:absolute;top:45%;width:100%;text-align:center}
+#touch-controls{display:none}
+#call-bird{position:absolute;top:12px;right:12px;z-index:4;min-height:44px;padding:8px 14px;border:1px solid #ffffff80;border-radius:12px;background:#241b48ed;color:white;font:700 .88rem system-ui;cursor:pointer}
+#shopPanel{position:absolute;right:15px;top:15px;background:#fff3dc;color:#49354b;border:3px solid #9c7046;padding:14px;border-radius:15px;width:280px;max-width:42vw;max-height:85vh;overflow:auto;z-index:5}
+#shopPanel button{min-height:44px;touch-action:manipulation}
+#shopPanel{overscroll-behavior:contain}
+@media (any-pointer:coarse), (max-width:680px){
+  body{--controls-bottom:max(8px,env(safe-area-inset-bottom));--controls-height:138px}
+  .invernot-home{top:max(6px,env(safe-area-inset-top));bottom:auto;left:max(8px,env(safe-area-inset-left));transform:none}
+  #hud{top:calc(54px + env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));width:fit-content;padding:6px 10px;font-size:.8rem}
+  h1{font-size:1rem}
+  #help,#call-bird{display:none}
+  #touch-controls{position:absolute;z-index:4;bottom:var(--controls-bottom);left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:end;gap:6px;pointer-events:none}
+  .pad,.actions{display:grid;gap:3px}
+  .pad{grid-template-columns:repeat(3,clamp(44px,12vw,56px))}
+  .actions{flex:1;max-width:220px;grid-template-columns:repeat(3,minmax(44px,1fr))}
+  #touch-controls button{pointer-events:auto;min-width:44px;min-height:44px;padding:2px 3px;border:1px solid #ffffff80;border-radius:9px;background:#241b48ed;color:white;font:700 .72rem system-ui;line-height:1.05;overflow-wrap:anywhere;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  #touch-controls button[data-hold]{font-size:1.2rem;touch-action:none}
+  #touch-controls button:active,#touch-controls button.held{background:#73429a}
+  #shopPanel{top:calc(54px + env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));max-width:calc(100% - 16px);max-height:calc(100dvh - 60px - env(safe-area-inset-top) - var(--controls-bottom) - var(--controls-height))}
+  #shopPanel[data-place="castle"],#shopPanel[data-place="house"]{display:none}
+}
+@media (orientation:landscape) and (max-height:500px) and (any-pointer:coarse),
+       (orientation:landscape) and (max-height:500px) and (max-width:680px){
+  body{--controls-height:96px}
+  #hud{top:max(6px,env(safe-area-inset-top));left:calc(max(8px,env(safe-area-inset-left)) + 156px);right:max(8px,env(safe-area-inset-right))}
+  #touch-controls .actions{max-width:340px;grid-template-columns:repeat(5,minmax(44px,1fr))}
+}
+</style>
+</head>
+<body>
+<a class="invernot-home" href="../index.html" aria-label="Volver al índice de la Familia Invernot">← Volver al inicio</a>
+<div id="hud">
+  <h1>Alexia 3D · Mundo Fantástico</h1>
+  <p id="stats"></p><p id="quest"></p><p id="near" style="color:#bfffdc"></p>
+  <p id="msg">Camina hacia el jabalí o el pájaro gigante para subirte.</p>
+</div>
+<div id="help">Flechas o WASD: caminar · Q/R: girar cámara · E: montar o interactuar · Enter: sentarte, tumbarte o levantarte · Espacio: bajar o aterrizar · B: llamar a tu pájaro · X: salir · 1: invocar · 2: curar · 3: invisible · 4: congelar · M: música</div>
+<button id="call-bird" type="button" data-action="b">Llamar al pájaro gigante</button>
+<div id="touch-controls" aria-label="Controles táctiles">
+  <div class="pad" role="group" aria-label="Movimiento y cámara">
+    <button type="button" data-hold="q" aria-label="Girar cámara a la izquierda">↶</button>
+    <button type="button" data-hold="arrowup" aria-label="Avanzar">↑</button>
+    <button type="button" data-hold="r" aria-label="Girar cámara a la derecha">↷</button>
+    <button type="button" data-hold="arrowleft" aria-label="Mover a la izquierda">←</button>
+    <button type="button" data-hold="arrowdown" aria-label="Retroceder">↓</button>
+    <button type="button" data-hold="arrowright" aria-label="Mover a la derecha">→</button>
+  </div>
+  <div class="actions" role="group" aria-label="Acciones">
+    <button type="button" data-action="e">Usar</button>
+    <button type="button" data-action=" " aria-label="Bajar de la montura o aterrizar">Bajar</button>
+    <button type="button" data-action="x">Salir</button>
+    <button type="button" data-action="1">Invocar</button>
+    <button type="button" data-action="2">Curar</button>
+    <button type="button" data-action="3">Ocultar</button>
+    <button type="button" data-action="4">Congelar</button>
+    <button type="button" data-action="m" aria-pressed="false">Música</button>
+    <button type="button" data-action="b" aria-label="Llamar al pájaro gigante">Llamar ave</button>
+  </div>
+</div>
+<div id="error" role="status">Cargando mundo 3D…</div>
+<script src="../assets/vendor/three/three.global.js"></script>
+<script>
+(()=>{'use strict';const error=document.querySelector('#error');if(!window.THREE){error.textContent='No se pudo cargar Three.js. Recarga la página para volver a intentarlo.';return;}try{
+// Construcción del mundo tridimensional: cada objeto tiene volumen y posición.
+const T=THREE, scene=new T.Scene();scene.background=new T.Color(0xc8e6fa);scene.fog=new T.Fog(0xc8e6fa,55,120);const camera=new T.PerspectiveCamera(55,innerWidth/innerHeight,.1,180);const renderer=new T.WebGLRenderer({antialias:true});
+const touchScreen=matchMedia('(any-pointer:coarse)');
+function sizeGame() {
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=camera.aspect<.8?65:55;
+  camera.updateProjectionMatrix();
+  const pixelRatio=Math.min(devicePixelRatio,touchScreen.matches?1.25:2);
+  if(renderer.getPixelRatio()!==pixelRatio) renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(innerWidth,innerHeight);
+}
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;sizeGame();document.body.appendChild(renderer.domElement);scene.add(new T.HemisphereLight(0xfff4ff,0x758859,2));const sun=new T.DirectionalLight(0xffe6c6,2);sun.position.set(12,30,10);sun.castShadow=true;const shadowSize=touchScreen.matches?512:1024;sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.camera.left=-22;sun.shadow.camera.right=22;sun.shadow.camera.top=22;sun.shadow.camera.bottom=-22;scene.add(sun);scene.add(sun.target);
+const mat=c=>new T.MeshStandardMaterial({color:c});function mesh(parent,geo,c,x,y,z){const m=new T.Mesh(geo,mat(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}const box=(p,c,x,y,z,a,b,d)=>mesh(p,new T.BoxGeometry(a,b,d),c,x,y,z);const ball=(p,c,x,y,z,r)=>mesh(p,new T.SphereGeometry(r,16,12),c,x,y,z);const cone=(p,c,x,y,z,r,h)=>mesh(p,new T.ConeGeometry(r,h,12),c,x,y,z);const group=(x,z)=>{const g=new T.Group();g.position.set(x,0,z);scene.add(g);return g};
+const ground=box(scene,0x82ad62,0,-.25,0,300,.5,300);box(scene,0xeed4b3,0,.015,0,5,.03,78);box(scene,0xeed4b3,0,.02,0,78,.03,5);
+// Un cartel de madera por tejado, con la cara rotulada hacia la entrada.
+function sign(building, name, z, y, roofY) {
+  const width = 3.65, height = .84, depth = .16;
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 176;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#533523';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ['#98663f', '#a57247', '#94623d'].forEach((color, i) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(8, 8 + i * 54, 752, 52);
+  });
+  for (let i = 0; i < 38; i++) {
+    const x = (i * 97) % 740 + 12, row = (i * 23) % 156 + 10;
+    ctx.strokeStyle = i % 2 ? '#f3c18d44' : '#53352355';
+    ctx.beginPath();
+    ctx.moveTo(x, row);
+    ctx.quadraticCurveTo(x + 32, row + 2, Math.min(756, x + 70), row);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#fff2d6';
+  ctx.font = 'bold 61px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(name, 384, 90, 660);
+  for (const x of [25, 743]) for (const row of [25, 151]) {
+    ctx.fillStyle = '#473b35';
+    ctx.beginPath();
+    ctx.arc(x, row, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  const board = box(building, 0x68442d, 0, y, z, width, height, depth);
+  const wood = board.material;
+  const lettering = new T.MeshStandardMaterial({map:texture, roughness:1});
+  board.material = [wood, wood, wood, wood, lettering, wood];
+  const postTop = y + .05;
+  for (const x of [-1.12, 1.12]) {
+    box(building, 0x694831, x, (roofY + postTop) / 2, z - .12, .15, postTop - roofY, .18);
+  }
+}
+// Textura de hierba creada localmente, sin imágenes externas.
+const grass=document.createElement('canvas');grass.width=grass.height=256;const gc=grass.getContext('2d');gc.fillStyle='#82ad62';gc.fillRect(0,0,256,256);for(let i=0;i<3500;i++){gc.fillStyle=['#739c50','#a0bd72','#608c48'][i%3];gc.fillRect(Math.random()*256,Math.random()*256,1,3)}const gt=new T.CanvasTexture(grass);gt.wrapS=gt.wrapT=T.RepeatWrapping;gt.repeat.set(150,150);gt.colorSpace=T.SRGBColorSpace;ground.material.color.setHex(0xffffff);ground.material.map=gt;ground.castShadow=false;
+const places=[];function place(name,x,z,kind,color){const g=group(x,z);places.push({name,g,kind});if(kind==='castle'){box(g,color,0,2.5,0,7,5,5);for(const a of [-3,3]){mesh(g,new T.CylinderGeometry(1.3,1.3,7,12),0xf9dcff,a,3.5,0);cone(g,0x955ce0,a,8,0,1.7,3)}box(g,0x714b94,0,1.3,2.53,1.7,2.6,.1);sign(g,name,2.15,5.83,4.96)}else{box(g,color,0,1.5,0,4,3,3);cone(g,0xa05dd0,0,3.8,0,3,2);box(g,0x714b94,0,1,1.51,1.1,2,.1);sign(g,name,1.15,4.79,3.55);for(const xx of [-1.25,1.25]){box(g,0x684a39,xx,1.65,1.53,.85,1,.10);box(g,0x9de0ef,xx,1.65,1.59,.66,.8,.04);box(g,0xffe3af,xx,1.65,1.62,.06,.8,.04)}}return g}place('Tu castillo',0,-20,'castle',0xf3b5e5);place('Diamantes',-13,-5,'shop',0xffcc88);place('Hechizos y pociones',13,-5,'potion',0xa9d7ff);place('Adopción',-13,12,'adopt',0xf9bde2);place('Vestuario',13,12,'dress',0xb7a6ff);
+place('Casa del arroyo',-22,7,'house',0xe8c491);
+place('Casa del bosque',22,4,'house',0xbde2ac);
+place('Pociones del bosque',26,-24,'potion',0xabd5da);
+place('Casa de las flores',-24,-25,'house',0xe4b5cb);
+let seed=7;function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}for(let i=0;i<85;i++){let x=rand()*76-38,z=rand()*76-38;if(Math.abs(x)<5||Math.abs(z)<5||places.some(p=>Math.hypot(x-p.g.position.x,z-p.g.position.z)<7))continue;const g=group(x,z);box(g,0x9b6b5c,0,1,0,.5,2,.5);ball(g,i%2?0x58b99a:0xe9a8d7,0,2.6,0,1.55);}
+function animal(x,z,color,unicorn=false){const g=group(x,z);ball(g,color,0,.85,0,.7).scale.set(1, .9,1.5);ball(g,color,0,1.45,.65,.48);if(unicorn){ball(g,color,0,1.35,1.03,.30).scale.set(.8,.65,1.2);ball(g,0xc6a0db,0,1.48,.15,.38).scale.set(.65,1.4,1);}for(const a of [-.42,.42])for(const b of [-.55,.55])box(g,color,a,.35,b,.24,.7,.24);for(const a of [-.19,.19]){ball(g,0x34264a,a,1.53,1.04,.075);cone(g,color,a,1.94,.65,.16,.5)}if(unicorn){cone(g,0xffd66b,0,2,.95,.15,.65);ball(g,0xd18aff,0,1.15,-.85,.35)}return g}
+const mounts = [];
+const wildlife = [];
+const outdoorSeats=[];
+const roomSeats=[];
+let sitting=null, outdoorAngle=0;
+const mountNames = {unicorn:'el unicornio', boar:'el jabalí', bird:'el pájaro gigante'};
+const mountSpeeds = {unicorn:10, boar:9, bird:14};
+const automaticMountRange = 2.2;
+const manualMountRange = 4.5;
+let personalBird = null;
+let landingBird = false;
+
+function bird(x,z,color,size) {
+  const g=group(x,z);
+  g.scale.setScalar(size);
+  const feathers=0xf5c87d;
+  ball(g,color,0,.62,0,.55).scale.set(.8,.75,1.35);
+  ball(g,color,0,.88,.52,.33);
+  cone(g,0xecac47,0,.86,.89,.16,.34).rotation.x=Math.PI/2;
+  for(const side of [-1,1]) {
+    ball(g,0x38283c,side*.18,.98,.74,.05);
+    box(g,0xc28454,side*.17,.1,.25,.1,.2,.26);
+  }
+  g.userData.wings=[-1,1].map(side=>{
+    const wing=new T.Group();
+    wing.position.set(side*.28,.68,0);
+    g.add(wing);
+    ball(wing,color,side*.53,0,-.04,.45).scale.set(1.7,.20,.8);
+    for(let i=0;i<3;i++) {
+      ball(wing,feathers,side*(.72+i*.17),-.03,-.21+i*.12,.22).scale.set(1.7,.24,.63);
+    }
+    return wing;
+  });
+  ball(g,feathers,0,.56,-.68,.37).scale.set(.65,.2,1.25);
+  return g;
+}
+
+function addMount(kind,x,z,color) {
+  let g;
+  if(kind==='bird') {
+    g=bird(x,z,color,2.4);
+  } else {
+    g=animal(x,z,color,kind==='unicorn');
+    if(kind==='boar') {
+      g.scale.set(1.35,1.15,1.25);
+      ball(g,0xa16f65,0,1.22,1.05,.31).scale.set(.95,.65,1.2);
+      for(const side of [-1,1]) {
+        cone(g,0xffead1,side*.25,1.25,1.22,.09,.38).rotation.z=side*-.3;
+      }
+    }
+  }
+  const mount={kind,g,pace:{x,z,time:0}};
+  mounts.push(mount);
+  return mount;
+}
+
+function addWildlife(kind,x,z,phase) {
+  let g;
+  if(kind==='bird') {
+    g=bird(x,z,0x678cb4,.57);
+  } else {
+    const rabbit=kind==='rabbit', color=rabbit?0xd4bea5:0xb26c42;
+    g=group(x,z);
+    ball(g,color,0,.31,0,.31).scale.set(.86,.95,1.3);
+    ball(g,color,0,.49,.28,.22);
+    for(const side of [-1,1]) {
+      ball(g,color,side*.12,.71,.24,rabbit?.14:.095).scale.set(.48,rabbit?2.05:1,.7);
+      ball(g,0x332333,side*.13,.54,.42,.036);
+      ball(g,color,side*.15,.12,.17,.13).scale.set(.8,.65,1.45);
+    }
+    ball(g,rabbit?0xeee3d7:0x9a5030,0,rabbit?.29:.48,-.41,rabbit?.15:.27)
+      .scale.set(rabbit?1:.74,rabbit?1:1.75,1);
+  }
+  wildlife.push({g,kind,x,z,phase});
+  return g;
+}
+
+function flap(g,strength,phase) {
+  g.userData.wings.forEach((wing,i)=>{
+    wing.rotation.z=(i===0?-1:1)*(.18+Math.sin(phase)*strength);
+  });
+}
+
+function animateWildlife(now) {
+  const time=now/1000;
+  for(const {g,kind,x,z,phase} of wildlife) {
+    if(!g.visible) continue;
+    const flying=kind==='bird';
+    const turn=time*(flying?.48:kind==='rabbit'?1:1.6)+phase;
+    const radius=flying?7:2.1;
+    g.position.set(x+Math.cos(turn)*radius,
+      flying?6+Math.sin(turn*2)*.8:Math.abs(Math.sin(time*8+phase))*.19,
+      z+Math.sin(turn)*radius);
+    g.rotation.y=Math.atan2(-Math.sin(turn),Math.cos(turn));
+    if(flying) flap(g,.58,time*10+phase);
+  }
+}
+
+for(const [x,z,color] of [[7,5,0xfff5ff],[-9,-13,0xe5ccff],[18,17,0xf6d8ed],
+  [-21,18,0xcaf0ff],[23,-13,0xffe6bd],[-30,-14,0xe3e8ff],[7,30,0xf8d5eb]]) {
+  addMount('unicorn',x,z,color);
+}
+addMount('boar',-4.5,6.5,0x92624f);
+addMount('boar',19,-14,0x79594f);
+addMount('bird',4.5,-2,0xc88549);
+addMount('bird',-18,24,0x8264bb);
+addWildlife('rabbit',3,1,1);
+addWildlife('squirrel',-4,-2,2);
+addWildlife('bird',0,-7,3);
+
+const villagers=[];
+function addVillager(kind,x,z,color,walking=false,facing=0) {
+  const g=group(x,z);
+  const fairy=kind==='fairy';
+  const skin=fairy?0xf2bd95:0xc99268;
+  const seatHeight=.52;
+  const bodyY=walking?.68:seatHeight+.28;
+  ball(g,color,0,bodyY,0,.27).scale.set(.85,1.3,.73);
+  ball(g,skin,0,bodyY+.42,.02,.22);
+  ball(g,fairy?0x8c4b50:0x69412d,0,bodyY+.53,-.045,.21).scale.set(1,.7,.9);
+  for(const side of [-1,1]) {
+    ball(g,0x33244b,side*.08,bodyY+.45,.213,.026);
+    ball(g,skin,side*.24,bodyY-.09,.06,.085);
+  }
+  if(fairy) {
+    for(const side of [-1,1]) {
+      const wing=ball(g,0xc6f2ec,side*.29,bodyY+.09,-.18,.27);
+      wing.scale.set(.52,1.18,.16);
+      wing.rotation.z=-side*.44;
+    }
+  } else {
+    cone(g,0x777e43,0,bodyY+.73,-.04,.23,.38);
+    for(const side of [-1,1]) {
+      cone(g,skin,side*.20,bodyY+.43,.015,.085,.24).rotation.z=-side*1.1;
+    }
+  }
+  const legs=[-1,1].map(side=>{
+    const leg=new T.Group();
+    leg.position.set(side*.12,walking?.44:seatHeight+.13,0);
+    g.add(leg);
+    if(walking) {
+      box(leg,0x534660,0,-.17,0,.12,.34,.12);
+      box(leg,0x4c352d,0,-.38,.05,.14,.12,.23);
+    } else {
+      box(leg,0x534660,0,-.04,.17,.13,.14,.34);
+      box(leg,0x534660,0,-.19,.31,.12,.28,.13);
+      box(leg,0x4c352d,0,-.33,.36,.15,.11,.21);
+    }
+    return leg;
+  });
+  g.rotation.y=facing;
+  if(walking) villagers.push({g,x,z,legs,phase:villagers.length*2.7});
+}
+
+function addBench(x,z,facing) {
+  const g=group(x,z);
+  g.rotation.y=facing;
+  for(const side of [-1,1]) {
+    box(g,0x514c53,side*.79,.28,0,.12,.56,.47);
+    box(g,0x514c53,side*.79,.76,-.22,.10,.53,.10);
+  }
+  for(const offset of [-.16,0,.16]) box(g,0xa36e44,0,.48,offset,2.1,.08,.14);
+  for(const y of [.72,.88]) box(g,0x95623c,0,y,-.23,2.1,.13,.09);
+  return g;
+}
+
+addBench(-3,-.6,0);
+function addFreeBench(x,z,facing) {
+  addBench(x,z,facing);
+  for(const offset of [-.47,.47]) {
+    const seatX=x+Math.cos(facing)*offset;
+    const seatZ=z-Math.sin(facing)*offset;
+    outdoorSeats.push({
+      x:seatX,z:seatZ,level:0,height:.52,facing,name:'banco',
+      standX:seatX+Math.sin(facing)*1.12,standZ:seatZ+Math.cos(facing)*1.12
+    });
+  }
+}
+addFreeBench(2.7,7.5,Math.PI);
+addFreeBench(-10,1.5,Math.PI/2);
+addFreeBench(10,-6,0);
+addVillager('fairy',-3.45,-.58,0xb97ad1);
+addVillager('elf',-2.55,-.58,0x62927d);
+addBench(8,7.5,-Math.PI/2);
+addVillager('elf',7.98,7.15,0xc3894e,false,-Math.PI/2);
+addVillager('fairy',-8,3,0x6ab5b4,true);
+addVillager('elf',6,-6,0xb46a71,true);
+addVillager('elf',-15,4,0x7087be,true);
+
+function animateVillagers(now) {
+  for(const {g,x,z,legs,phase} of villagers) {
+    const turn=now*.00047+phase;
+    const stride=now*.007+phase;
+    g.position.set(x+Math.cos(turn)*2.5,Math.abs(Math.sin(stride))*.04,z+Math.sin(turn)*1.6);
+    g.rotation.y=Math.atan2(-2.5*Math.sin(turn),1.6*Math.cos(turn));
+    legs[0].rotation.x=Math.sin(stride)*.36;
+    legs[1].rotation.x=-legs[0].rotation.x;
+  }
+}
+const animals=[];for(const [x,z] of [[-8,20],[8,23],[-22,-15]]){const g=animal(x,z,0xffc7aa);animals.push({g,done:false,pace:{x,z,time:0}})}const crystals=[];for(const [x,z] of [[7,-12],[-7,-23],[21,5]]){const g=group(x,z);const m=mesh(g,new T.OctahedronGeometry(1.1),0xe86ac6,0,1.1,0);crystals.push({g,m,done:false});}const coins=[];for(let i=0;i<28;i++){const x=rand()*65-32,z=rand()*65-32;const g=group(x,z);const m=mesh(g,new T.CylinderGeometry(.36,.36,.13,20),0xffcf43,0,.65,0);m.rotation.x=Math.PI/2;coins.push({g,m})}
+// Alexia, su ropa y su pelo están hechos de figuras 3D.
+const player=group(0,4);const avatar=new T.Group();player.add(avatar);const dress=cone(avatar,0xa65dea,0,.75,0,.58,1.15);ball(avatar,0xffd7b8,0,1.65,0,.43);const hair=ball(avatar,0x59352e,0,1.84,-.13,.46);hair.scale.set(1,.8,1);for(const x of [-.16,.16])ball(avatar,0x34264a,x,1.68,.37,.06);const shoes=[-.22,.22].map(x=>box(avatar,0x6643a5,x,.19,0,.21,.38,.27));for(const x of [-.48,.48])ball(avatar,0xffd7b8,x,1.03,0,.16);cone(avatar,0xffcf55,0,2.22,0,.22,.35);
+let mountLock=0,doorLock=0;let diamonds=0,inside=null,returnPos=null, money=20,healed=0,frozen=0,potions=0,pets=0,mounted=null,pet=null,invisible=0,wardrobe=0,questDone=false,angle=0;const keys=new Set(), touchKeys=new Map();let audio=null,music=null,musicChosen=false;const stats=document.querySelector('#stats'),quest=document.querySelector('#quest'),msg=document.querySelector('#msg');function say(s){msg.textContent=s}function tone(f=660,volume=.055,duration=.25,type='sine') {
+  if(!audio||audio.state!=='running') return;
+  const start=audio.currentTime;
+  const oscillator=audio.createOscillator(), gain=audio.createGain();
+  oscillator.type=type;
+  oscillator.frequency.value=f;
+  gain.gain.setValueAtTime(.001,start);
+  gain.gain.exponentialRampToValueAtTime(volume,start+.035);
+  gain.gain.exponentialRampToValueAtTime(.001,start+duration);
+  oscillator.connect(gain).connect(audio.destination);
+  oscillator.start(start);
+  oscillator.stop(start+duration+.01);
+}
+
+const musicButton=document.querySelector('[data-action="m"]');
+const melody=[72,76,79,76,74,null,72,67,69,72,76,72,71,null,67,null,
+              65,69,72,76,74,null,72,69,67,71,74,79,76,74,72,null];
+const bass=[48,45,41,43];
+function setMusic(enabled) {
+  if(!enabled) {
+    clearInterval(music);
+    music=null;
+    musicButton.setAttribute('aria-pressed','false');
+    return;
+  }
+  const AudioContext=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContext) throw Error('Audio no disponible');
+  audio??=new AudioContext();
+  audio.resume().catch(()=>{if(audio.state!=='running')setMusic(false);});
+  let beat=0;
+  music=setInterval(()=>{
+    if(document.hidden||audio.state!=='running') return;
+    const note=melody[beat];
+    const frequency=midi=>440 * 2 ** ((midi-69)/12);
+    if(note!==null) tone(frequency(note),.024,.57,'triangle');
+    if(beat%8===0) tone(frequency(bass[beat/8]),.019,1.65);
+    beat=(beat+1)%melody.length;
+  },365);
+  musicButton.setAttribute('aria-pressed','true');
+}
+
+function startBackgroundMusic(event) {
+  if(musicChosen||!event.isTrusted||event.key?.toLowerCase()==='m'||event.target.closest?.('[data-action="m"]')) return;
+  musicChosen=true;
+  try { setMusic(true); } catch { /* Se puede jugar sin audio. */ }
+}
+
+addEventListener('pointerup',startBackgroundMusic);
+addEventListener('keydown',startBackgroundMusic);
+function dist(g){return Math.hypot(player.position.x-g.position.x,player.position.z-g.position.z)}function nearest(arr){return arr.reduce((a,b)=>!a||dist(b.g)<dist(a.g)?b:a,null)}function companion(){if(!pet)pet=animal(player.position.x+1,player.position.z,0xc0a1ff,true);}
+// Interior real: se muestra una habitación independiente al cruzar la puerta.
+const room=new T.Group();scene.add(room);room.visible=false;
+// Cada edificio tiene muebles, colores y objetos propios.
+const decor=new T.Group();room.add(decor);
+const roomColliders = [];
+const playerRadius = .64;
+const playerHeight = 2.45;
+const stair = {left:2.8, right:5.2, front:4.25, back:-1.75, depth:.5, rise:.25, count:12};
+const landing = {left:-4.5, right:6.5, back:-7, front:stair.back, height:stair.count * stair.rise};
+
+function interiorHeight(x, z, previousHeight) {
+  if (inside.kind !== 'castle') return 0;
+  if (x >= stair.left && x <= stair.right && z >= stair.back && z <= stair.front) {
+    const step = Math.min(stair.count, Math.floor((stair.front - z) / stair.depth) + 1);
+    return step * stair.rise;
+  }
+  if (previousHeight >= landing.height - stair.rise &&
+      x >= landing.left && x <= landing.right && z >= landing.back && z < landing.front) {
+    return landing.height;
+  }
+  return 0;
+}
+
+function moveInside(dx, dz) {
+  const position = player.position;
+  // Resolver cada eje permite deslizarse junto a los muebles.
+  for (const [offsetX, offsetZ] of [[dx, 0], [0, dz]]) {
+    const x = T.MathUtils.clamp(position.x + offsetX, -6, 6);
+    const z = T.MathUtils.clamp(position.z + offsetZ, -6, 6);
+    const y = interiorHeight(x, z, position.y);
+    if (Math.abs(y - position.y) > stair.rise) continue;
+    const blocked = roomColliders.some(({min, max, step}) => {
+      if (y >= max.y - 1e-6 || y + playerHeight <= min.y) return false;
+      if (step && x >= stair.left && x <= stair.right) return z < max.z && z > min.z;
+      const gapX = x - T.MathUtils.clamp(x, min.x, max.x);
+      const gapZ = z - T.MathUtils.clamp(z, min.z, max.z);
+      return gapX * gapX + gapZ * gapZ < playerRadius * playerRadius;
+    });
+    if (!blocked) position.set(x, y, z);
+  }
+}
+function interiorWindow(x,y) {
+  box(decor,0x684638,x,y,-6.76,1.77,1.64,.18);
+  box(decor,0xa9dce9,x,y,-6.65,1.53,1.40,.07);
+  box(decor,0xf7e4c1,x,y,-6.60,.07,1.40,.06);
+  box(decor,0xf7e4c1,x,y,-6.60,1.53,.07,.06);
+  box(decor,0xa37658,x,y-.82,-6.58,1.91,.12,.32);
+}
+
+function interiorFlowers(x,y,z) {
+  box(decor,0xa65d4e,x,y+.14,z,.27,.28,.27);
+  for(const [offset,color] of [[-.12,0xffd06a],[0,0xf09bbd],[.12,0xa884d2]]) {
+    const height=offset===0?.37:.27;
+    box(decor,0x638d54,x+offset,y+.25+height/2,z,.028,height,.028);
+    ball(decor,color,x+offset,y+.25+height,z,.105);
+  }
+}
+
+function interiorSeat(x,z,facing,name='silla') {
+  const seat=new T.Group();
+  seat.position.set(x,0,z);
+  seat.rotation.y=facing;
+  decor.add(seat);
+  const width=name==='sofá'?2.15:.8;
+  box(seat,0x875b45,0,.27,0,width,.47,.77);
+  box(seat,0xc17b91,0,.54,0,width-.05,.14,.81);
+  box(seat,0xb06c87,0,.85,-.37,width,.66,.17);
+  roomSeats.push({
+    x,z,level:0,height:.62,facing,name,
+    standX:x+Math.sin(facing)*1.12,standZ:z+Math.cos(facing)*1.12
+  });
+}
+
+function decorate(kind){decor.clear();roomColliders.length=0;roomSeats.length=0;
+const palette={shop:[0xc4eaf5,0x5979ad],potion:[0x657a62,0x784c91],adopt:[0xe8cda3,0x7dbb86],dress:[0xf6c8e0,0xc979a9],castle:[0xe4d8c3,0x983f70],house:[0xd6b18c,0x839d77]};const [base,wall]=palette[kind];
+box(decor,base,0,-.1,0,14,.2,14).userData.walkable=true;box(decor,wall,0,2.5,-7,14,5,.3);for(const x of [-7,7])box(decor,wall,x,.4,0,.3,.8,14);
+if(kind==='castle'){
+  const runnerEdge=box(decor,0xf0c074,0,.025,1,3.8,.05,7.8);
+  runnerEdge.userData.walkable=true;
+  interiorSeat(-4.65,.55,Math.PI/2,'sofá');
+  interiorSeat(-1.9,-1.7,Math.PI/2);
+  box(decor,0x815b43,-3.3,.55,-1.5,1.05,1.08,1.25);
+  interiorFlowers(-3.3,1.1,-1.5);
+  for(const x of [-5.7,5.9]) {
+    box(decor,0x713b68,x,1.88,-6.75,1,2.1,.09);
+    cone(decor,0xf3cb73,x,2.14,-6.68,.37,.45).rotation.z=Math.PI;
+  }
+  interiorWindow(-3.25,4.0);
+  interiorWindow(4.5,4.0);
+  const carpet=box(decor,0x9c3159,0,.04,0,3,.08,12);carpet.userData.walkable=true;box(decor,0xe7bd65,-4,.6,-4,2,1.2,1.5);box(decor,0x9c3159,-4,1.65,-4.6,2,2,.4);
+  for (let i = 0; i < stair.count; i++) {
+    const height = (i + 1) * stair.rise;
+    const step = box(decor,0xe9d2a4,(stair.left + stair.right)/2,height/2,
+      stair.front - (i + .5)*stair.depth,stair.right - stair.left,height,stair.depth);
+    step.userData.step = true;
+  }
+const platform=box(decor,0xd7b98b,(landing.left+landing.right)/2,landing.height-.15,
+  (landing.front+landing.back)/2,landing.right-landing.left,.3,landing.front-landing.back);platform.userData.step=true;box(decor,0xc49b61,-4,3.35,-4,2,.7,3);box(decor,0xf3b5e5,-4,3.8,-4,1.8,.3,2.8);box(decor,0xffefd9,-4,4,-5,1.5,.2,.6);
+  roomSeats.push({x:-3.85,z:-4,level:3,height:3.95,facing:0,name:'cama',lieX:-4,lieZ:-2.88,standX:-2.2,standZ:-4});for(let i=0;i<5;i++)box(decor,0x98633e,0+i*.6,3.7,-6.5,.5,1.4,.4);
+  for (const [left, right] of [[landing.left,stair.left],[stair.right,landing.right]]) {
+    box(decor,0xab7747,(left+right)/2,3.8,landing.front,right-left,.14,.15);
+    for (const x of [left+.08,right-.08]) box(decor,0xab7747,x,3.4,landing.front,.14,.8,.15);
+  }
+}else if(kind==='house'){
+  interiorWindow(-2.2,2.64);
+  interiorWindow(2.15,2.64);
+  interiorSeat(-3.65,1.5,Math.PI/2,'sofá');
+  box(decor,0x805038,4.95,.49,2.7,.73,.96,.8);
+  interiorFlowers(4.95,.98,2.7);
+  box(decor,0xe9b38e,-4.05,.60,1.49,.34,.23,.55);
+  box(decor,0x8e587a,0,.022,0,3.8,.044,4.6).userData.walkable=true;
+  box(decor,0xc17a96,0,.047,0,3.4,.01,4.2).userData.walkable=true;
+  box(decor,0x8c5c3c,-4,.34,-4,2.8,.68,1.8);
+  box(decor,0xad6c66,-4,.76,-4,2.7,.20,1.72);
+  box(decor,0xffead1,-4.9,.92,-4,.53,.16,1.4);
+  box(decor,0x714832,-5.42,.84,-4,.16,1.68,1.8);
+  roomSeats.push({x:-3.6,z:-3.96,level:0,height:.87,facing:Math.PI/2,name:'cama',lieX:-2.82,lieZ:-4,standX:-3.6,standZ:-2.4});
+  box(decor,0xb9855b,3,.65,-2,2.3,1.3,1.5);
+  box(decor,0x95684a,4.7,1.25,-5.7,2.1,2.5,.9);
+  for(const x of [2.4,3.65]) {
+    const z=-.43;
+    box(decor,0xa87351,x,.51,z,.8,.14,.76);
+    box(decor,0x90614b,x,.85,z+.36,.8,.68,.12);
+    for(const dx of [-.30,.30]) for(const dz of [-.27,.27]) {
+      box(decor,0x855840,x+dx,.23,z+dz,.1,.46,.1);
+    }
+    roomSeats.push({x,z,level:0,height:.59,facing:Math.PI,name:'silla',standX:x,standZ:.66});
+  }
+  box(decor,0x805444,0,1.31,-6.4,2.8,2.62,.75);
+  for(const y of [.68,1.33,1.98]) {
+    box(decor,0xa9764d,0,y,-5.99,2.55,.09,.16);
+    for(let i=0;i<5;i++) box(decor,[0xa4708e,0x627f9b,0xdfbb78][i%3],-.98+i*.42,y+.21,-5.98,.22,.36,.19);
+  }
+  box(decor,0xa47c45,-4.6,2.78,-6.8,1.55,1.1,.10);
+  box(decor,0x94c4b8,-4.6,2.78,-6.73,1.34,.9,.05);
+  cone(decor,0xb16d53,5.55,.24,2.1,.29,.48).rotation.z=Math.PI;
+  for(const x of [5.35,5.55,5.74]) ball(decor,0x719f62,x,.61,2.1,.23).scale.set(.75,1.5,.8);
+}else if(kind==='shop'){
+ for(const x of [-4,0,4]){box(decor,0xeef8ff,x,.75,-4,2.7,1.5,1.8);for(let j=-1;j<=1;j++)mesh(decor,new T.OctahedronGeometry(.42),[0x4bddff,0xd987ff,0xff9aba][j+1],x+j*.7,1.9,-4);}
+}else if(kind==='potion'){
+mesh(decor,new T.CylinderGeometry(1.3,.85,1.4,24),0x343b43,0,.7,-3);mesh(decor,new T.CylinderGeometry(1.15,1.15,.05,24),0x8af274,0,1.42,-3);for(const x of [-5,5]){for(let j=0;j<3;j++){box(decor,0x79502e,x,.7+j,-5,2.5,.16,.9);for(let k=-1;k<=1;k++){ball(decor,[0xa66aff,0x48dcb6,0xff9b58][(k+j+4)%3],x+k*.65,1+j,-5,.24);}}}
+}else if(kind==='adopt'){
+for(const x of [-4,0,4]){box(decor,0xf1df9b,x,.15,-3,2.5,.3,2.5);ball(decor,0xa6c8ef,x,.7,-3,.55);ball(decor,0xa6c8ef,x,1.25,-2.7,.35);for(const d of [-.2,.2])cone(decor,0xc9a3e6,x+d,1.65,-2.7,.15,.4);}
+}else{for(const x of [-4,0,4]){box(decor,0xd5a36d,x,.15,-3,1.7,.3,1.7);cone(decor,[0xff8ebc,0x9d8aff,0x60d6da][(x+4)/4],x,1.05,-3,.75,1.6);ball(decor,0xffd7b8,x,2,-3,.28);}box(decor,0xa9d9ed,5,1.7,-5,.9,2.5,.15);}
+  if(kind!=='castle'&&kind!=='house') {
+    interiorWindow(-2.1,3.12);
+    interiorWindow(2.1,3.12);
+    box(decor,0x99624d,-5.45,.49,2.7,.76,.96,.8);
+    interiorFlowers(-5.45,.98,2.7);
+    box(decor,0xc1888f,0,.03,2,2.9,.05,3.2).userData.walkable=true;
+  }
+  for (const object of decor.children) {
+    if (object.userData.walkable) continue;
+    const bounds = new T.Box3().setFromObject(object);
+    roomColliders.push({min:bounds.min,max:bounds.max,step:object.userData.step});
+  }
+}
+// Mostrador con productos visibles y precios en monedas virtuales.
+const shopPanel=document.createElement('aside');shopPanel.id='shopPanel';shopPanel.hidden=true;document.body.appendChild(shopPanel);
+// Cada tienda tiene su propio catálogo. Las compras solo usan monedas del juego.
+const display=new T.Group();room.add(display);
+const catalog={shop:[['Diamante azul',5,0x49d5ff],['Diamante rosa',8,0xff75bc],['Esmeralda',10,0x55dd88]],potion:[['Poción de curación',3,0xe06af5],['Poción de hielo',5,0x65dcff],['Poción de invisibilidad',7,0xb6b0ef]],adopt:[['Dragón mágico',10,0x89ca87],['Unicornio violeta',12,0xc0a1ff],['Criatura dorada',15,0xffcf55]],dress:[['Vestido rosa',4,0xf087b8],['Vestido azul',6,0x70d9de],['Vestido dorado',8,0xffd36b]]};
+let selected=0;const inventory={};let shopBalance=null,shopButtons=[],shopNotice=null;
+function refreshShop(){if(!inside||!shopBalance)return;shopBalance.textContent='Tus monedas: '+money;shopButtons.forEach((b,i)=>{const item=catalog[inside.kind][i];b.disabled=money<item[1];b.style.outline=i===selected?'3px solid #9a5bd0':'none';b.style.opacity=b.disabled?'.55':'1';b.textContent=(i===selected?'➤ ':'')+item[0]+' · '+item[1]+' monedas'+(inventory[item[0]]?' (tienes '+inventory[item[0]]+')':'');});}
+function buy(i){if(!inside||!catalog[inside.kind])return;selected=i;const [name,price,color]=catalog[inside.kind][i];if(money<price){say('No tienes suficientes monedas.');return;}money-=price;inventory[name]=(inventory[name]||0)+1;switch(inside.kind){case 'shop':diamonds++;break;case 'potion':potions++;break;case 'adopt':pets++;companion();pet.visible=false;break;case 'dress':wardrobe++;dress.material.color.setHex(color);hair.material.color.setHex([0x59352e,0xe2b268,0x522b85][i]);break;}say('¡Has comprado '+name+' por '+price+' monedas!');shopNotice.textContent='¡Comprado: '+name+'!';tone(880);refreshShop();}
+function showShop(p){decorate(p.kind);display.clear();selected=0;shopButtons=[];shopPanel.dataset.place=p.kind;shopPanel.hidden=false;shopPanel.replaceChildren();const h=document.createElement('h2');h.textContent=p.name;shopPanel.append(h);shopBalance=document.createElement('p');shopPanel.append(shopBalance);shopNotice=document.createElement('p');shopNotice.style.color='#16704c';if(!catalog[p.kind]){const hint=document.createElement('p');hint.textContent=p.kind==='castle'?'El dormitorio está arriba. Pulsa Enter junto a un mueble para sentarte o tumbarte.':'Pulsa Enter junto al sofá, una silla o la cama.';shopPanel.append(hint);}else{const hint=document.createElement('p');hint.textContent='Pulsa un producto para comprarlo, o usa Z/C para elegir y E para comprar.';shopPanel.append(hint);catalog[p.kind].forEach(([name,price,color],i)=>{const b=document.createElement('button');b.style.cssText='display:block;width:100%;margin:9px 0;padding:10px;border:1px solid #bc9bcf;border-radius:8px;background:#fff;color:#49354b;font:inherit;cursor:pointer';b.onclick=()=>buy(i);shopButtons.push(b);shopPanel.append(b);const x=(i-1)*1.1;if(p.kind==='shop')mesh(display,new T.OctahedronGeometry(.42),color,x,1.7,-4);else if(p.kind==='potion'){ball(display,color,x,1.6,-4,.32);box(display,0xc29d69,x,1.98,-4,.17,.23,.17);}else if(p.kind==='dress')cone(display,color,x,1.75,-4,.38,.8);else ball(display,color,x,1.65,-4,.35);});}shopPanel.append(shopNotice);const exit=document.createElement('button');exit.textContent='Salir (X)';exit.onclick=leave;shopPanel.append(exit);refreshShop();}
+const outside=scene.children.filter(o=>o!==room&&o!==player&&!o.isLight);function enter(p){standUp();mounted=null;landingBird=false;avatar.position.y=0;inside=p;outdoorAngle=angle;angle=0;returnPos=player.position.clone();outside.forEach(o=>{o.userData.wasVisible=o.visible;o.visible=false});if(pet)pet.visible=false;room.visible=true;player.position.set(0,0,5);showShop(p);say('¡Has entrado!');}function leave(){standUp();doorLock=performance.now()+1200;document.querySelector('#shopPanel').hidden=true;room.visible=false;outside.forEach(o=>o.visible=o.userData.wasVisible&&!o.userData.collected);player.position.copy(returnPos);player.position.y=0;player.position.z+=2;inside=null;angle=outdoorAngle;if(pet)pet.visible=true;say('¡De vuelta al reino!');}
+function seatWithinReach() {
+  let nearestSeat=null, closest=2.05;
+  for(const seat of inside?roomSeats:outdoorSeats) {
+    if(Math.abs(player.position.y-seat.level)>=.15) continue;
+    const distance=Math.hypot(player.position.x-seat.x,player.position.z-seat.z);
+    if(distance>=closest) continue;
+    nearestSeat=seat;
+    closest=distance;
+  }
+  return nearestSeat;
+}
+
+function sitOn(seat) {
+  sitting=seat;
+  player.rotation.y=seat.facing;
+  if(seat.name==='cama') {
+    player.position.set(seat.lieX,seat.level,seat.lieZ);
+    avatar.rotation.x=-Math.PI/2;
+    say('Te has tumbado en la cama.');
+    return;
+  }
+  player.position.set(seat.x,seat.level,seat.z);
+  dress.scale.y=.68;
+  dress.position.y=.69;
+  for(const shoe of shoes) {
+    shoe.position.y=.20;
+    shoe.position.z=.42;
+    shoe.rotation.x=-.8;
+  }
+  say('Te has sentado en '+(seat.name==='silla'?'la silla':'el '+seat.name)+'.');
+}
+
+function standUp() {
+  if(!sitting) return;
+  player.position.set(sitting.standX,sitting.level,sitting.standZ);
+  sitting=null;
+  avatar.rotation.x=0;
+  dress.scale.y=1;
+  dress.position.y=.75;
+  for(const shoe of shoes) {
+    shoe.position.y=.19;
+    shoe.position.z=0;
+    shoe.rotation.x=0;
+  }
+}
+
+function paceAnimal({g,pace},dt,radius,speed,lift=0) {
+  if(!g.visible) return;
+  pace.time+=dt*speed;
+  const turn=pace.time;
+  g.position.set(pace.x+Math.sin(turn)*radius,
+    Math.abs(Math.sin(turn*7))*lift,pace.z+(Math.cos(turn)-1)*radius);
+  g.rotation.y=Math.atan2(Math.cos(turn),-Math.sin(turn));
+}
+
+function resetPace(creature,x,z) {
+  creature.pace={x,z,time:0};
+}
+
+function animateFreeAnimals(dt,now) {
+  for(const mount of mounts) {
+    if(mount===mounted) continue;
+    const birdMount=mount.kind==='bird';
+    paceAnimal(mount,dt,birdMount?.67:1.04,birdMount?.85:1.12,birdMount?.10:.08);
+    if(birdMount&&mount.g.visible) flap(mount.g,.16,now*.006);
+  }
+  for(const animal of animals) paceAnimal(animal,dt,1.3,1.2,.11);
+}
+
+function nearbyMount(range) {
+  const mount=nearest(mounts.filter(({g})=>g.visible));
+  return mount && dist(mount.g)<range ? mount : null;
+}
+
+function mountAnimal(mount) {
+  mounted=mount;
+  landingBird=false;
+  player.position.copy(mount.g.position);
+  if(mount.kind!=='bird') player.position.y=0;
+  mount.g.rotation.y=player.rotation.y;
+  say(mount.kind==='bird'?'¡A volar! Pulsa Bajar o Espacio para aterrizar.':'¡Has montado en '+mountNames[mount.kind]+'!');
+}
+
+function getOff() {
+  const landed=mounted.kind==='bird';
+  mounted.g.position.copy(player.position);
+  mounted.g.position.y=0;
+  resetPace(mounted,player.position.x,player.position.z);
+  mounted=null;
+  landingBird=false;
+  mountLock=performance.now()+2200;
+  doorLock=performance.now()+700;
+  player.position.x+=2.7;
+  player.position.y=0;
+  avatar.position.y=0;
+  say(landed?'¡Has aterrizado!':'¡Has bajado de la montura!');
+}
+
+function requestDismount() {
+  if(!mounted) return;
+  if(mounted.kind==='bird') {
+    landingBird=true;
+    say('Aterrizando…');
+    return;
+  }
+  getOff();
+}
+
+function callBird() {
+  if(inside) {
+    say('Sal de la casa para llamar a tu pájaro.');
+    return;
+  }
+  if(mounted?.kind==='bird') {
+    say('Aterriza primero para llamar a tu pájaro.');
+    return;
+  }
+  const x=player.position.x+Math.cos(angle)*2.8;
+  const z=player.position.z-Math.sin(angle)*2.8;
+  if(!personalBird) {
+    personalBird=addMount('bird',x,z,0x9871dc);
+    outside.push(personalBird.g);
+  }
+  personalBird.g.position.set(x,0,z);
+  resetPace(personalBird,x,z);
+  personalBird.g.visible=true;
+  say('¡Tu pájaro ha llegado! Acércate para subir y despegar.');
+}
+
+function doorDistance(place) {
+  return Math.hypot(player.position.x-place.g.position.x,
+    player.position.z-place.g.position.z-(place.kind==='castle'?2.65:1.65));
+}
+
+function action(k) {
+  if(k==='enter') {
+    if(sitting) return standUp();
+    const seat=!mounted&&seatWithinReach();
+    if(seat) sitOn(seat);
+    return;
+  }
+  if(k==='b') return callBird();
+  if(k===' ') return sitting ? standUp() : requestDismount();
+  if(k==='x'&&inside) return leave();
+  if(inside&&catalog[inside.kind]) {
+    if(k==='z'||k==='c'){selected=(selected+(k==='z'?2:1))%3;refreshShop();return;}
+    if(k==='e') return buy(selected);
+  }
+  if(k==='e') {
+    if(mounted) return;
+    if(sitting) return standUp();
+    const seat=seatWithinReach();
+    if(seat) return sitOn(seat);
+    if(inside) return say(inside.kind==='castle'?'¡Bienvenida a tu castillo!':'Estás en '+inside.name+'.');
+    const door=places.find(place=>place.g.visible&&doorDistance(place)<2.1);
+    const mount=nearbyMount(manualMountRange);
+    if(door && (!mount || doorDistance(door)<dist(mount.g))) return enter(door);
+    if(mount) return mountAnimal(mount);
+    return say('Acércate a una puerta o a una montura.');
+  }
+  if(inside&&k!=='m') return;
+  if(k==='1'){companion();say('¡Has invocado una criatura mágica!');tone()}if(k==='2'){const a=nearest(animals.filter(a=>!a.done));if(a&&dist(a.g)<5){a.done=true;healed++;money+=10;a.g.children.forEach(c=>{if(c.isMesh&&c.material.color.getHex()===0xffc7aa)c.material.color.setHex(0xffe6ba)});say('¡Animal curado! +10 monedas');tone(880)}else say('Acércate a un animal que necesite ayuda.')}if(k==='3'){invisible=performance.now()+7000;avatar.traverse(o=>{if(o.isMesh){o.material.transparent=true;o.material.opacity=.24}});say('¡Invisible durante 7 segundos!');tone(440)}if(k==='4'){const a=nearest(crystals.filter(a=>!a.done));if(a&&dist(a.g)<5){a.done=true;frozen++;money+=8;a.m.material.color.setHex(0x9eeaff);say('¡Cristal congelado! +8 monedas');tone()}else say('Acércate a un cristal rosa.')}
+  if(k==='m') {
+    musicChosen=true;
+    try {
+      setMusic(!music);
+      say(music?'Música activada.':'Música desactivada.');
+    } catch { say('El sonido no está disponible.'); }
+  }
+}
+function isPressed(key) {
+  return keys.has(key) || touchKeys.has(key);
+}
+document.querySelector('#touch-controls').addEventListener('contextmenu', event => event.preventDefault());
+for (const button of document.querySelectorAll('[data-hold]')) {
+  const key = button.dataset.hold;
+  button.setAttribute('aria-pressed','false');
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || touchKeys.has(key)) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    touchKeys.set(key, event.pointerId);
+    button.classList.add('held');
+    button.setAttribute('aria-pressed','true');
+  });
+  const release = event => {
+    if (touchKeys.get(key) !== event.pointerId) return;
+    touchKeys.delete(key);
+    button.classList.remove('held');
+    button.setAttribute('aria-pressed','false');
+  };
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(event, release);
+  }
+}
+for (const button of document.querySelectorAll('[data-action]')) {
+  button.addEventListener('click', () => action(button.dataset.action));
+}
+addEventListener('keydown', event => {
+  const key = event.key.toLowerCase();
+  if(key==='enter'&&(sitting||(!mounted&&seatWithinReach()))) {
+    event.preventDefault();
+    if(!event.repeat) action(key);
+    return;
+  }
+  if (key === ' ' && event.target.closest('button, a')) return;
+  if (key.startsWith('arrow') || key === ' ') event.preventDefault();
+  keys.add(key);
+  if (!event.repeat) action(key);
+});
+addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+function clearInput() {
+  keys.clear();
+  touchKeys.clear();
+  for (const button of document.querySelectorAll('.held')) {
+    button.classList.remove('held');
+    button.setAttribute('aria-pressed','false');
+  }
+}
+addEventListener('blur', clearInput);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearInput();
+});
+addEventListener('resize',sizeGame);
+touchScreen.addEventListener('change',sizeGame);
+// Cada región nueva añade árboles y tesoros; se generan al explorar.
+const gems=[];
+const regions=new Map();
+const outlyingBuildings=[
+  ['Casa del camino','house',0xe1b999],['Diamantes del valle','shop',0xa3d4d8],
+  ['Casa de la colina','house',0xc7d6a5],['Pociones del camino','potion',0xc8b6e2],
+  ['Adopción del valle','adopt',0xe8b6be],['Vestuario del camino','dress',0xd3c0e0]
+];
+let activeRegion='';
+function expand(){const cx=Math.floor(player.position.x/36),cz=Math.floor(player.position.z/36);const current=cx+','+cz;if(current===activeRegion)return;activeRegion=current;for(let ix=cx-1;ix<=cx+1;ix++)for(let iz=cz-1;iz<=cz+1;iz++){const id=ix+','+iz;if(regions.has(id))continue;const objects=[];regions.set(id,objects);let n=Math.abs((ix*73856093)^(iz*19349663))+1;const r=()=>{n=(n*16807)%2147483647;return n/2147483647};for(let j=0;j<5;j++){const x=ix*36+3+r()*30,z=iz*36+3+r()*30;if(places.some(p=>Math.hypot(x-p.g.position.x,z-p.g.position.z)<7))continue;const g=group(x,z);objects.push(g);outside.push(g);if(j<2){const m=mesh(g,new T.OctahedronGeometry(.55),0x51e9ff,0,.8,0);gems.push({g,m});}else if(j===2){const m=mesh(g,new T.CylinderGeometry(.36,.36,.13,20),0xffcf43,0,.65,0);m.rotation.x=Math.PI/2;coins.push({g,m});}else{box(g,0x9b6b5c,0,1,0,.5,2,.5);ball(g,0x77c9a1,0,2.6,0,1.55);}}
+  const point=()=>[ix*36+7+r()*22,iz*36+7+r()*22];
+  const clear=([x,z])=>!places.some(place=>Math.hypot(x-place.g.position.x,z-place.g.position.z)<9);
+  for(const kind of ['rabbit','squirrel','bird']) {
+    const position=point();
+    if(!clear(position)) continue;
+    const g=addWildlife(kind,...position,r()*6);
+    objects.push(g);
+    outside.push(g);
+  }
+  const position=point();
+  if(clear(position)&&Math.max(Math.abs(ix),Math.abs(iz))>=2) {
+    const [name,kind,color]=outlyingBuildings[Math.floor(r()*outlyingBuildings.length)];
+    const g=place(name,...position,kind,color);
+    objects.push(g);
+    outside.push(g);
+  }
+}for(const [id,objects] of regions){const [ix,iz]=id.split(',').map(Number);const active=Math.abs(ix-cx)<=2&&Math.abs(iz-cz)<=2;for(const g of objects){if(!g.userData.collected)g.visible=active;}}}
+// Bucle del juego: movimiento, cámara, monedas y misiones.
+const useButton=document.querySelector('[data-action="e"]');
+const dismountButton=document.querySelector('[data-action=" "]');
+let last=performance.now();function update(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(isPressed('q'))angle-=dt*1.6;if(isPressed('r'))angle+=dt*1.6;let x=Number(isPressed('arrowright')||isPressed('d'))-Number(isPressed('arrowleft')||isPressed('a')),z=Number(isPressed('arrowdown')||isPressed('s'))-Number(isPressed('arrowup')||isPressed('w'));if(x||z){standUp();const l=Math.hypot(x,z);x/=l;z/=l;const dx=x*Math.cos(angle)+z*Math.sin(angle),dz=-x*Math.sin(angle)+z*Math.cos(angle);const distance=dt*(mounted?mountSpeeds[mounted.kind]:6);if(inside){moveInside(dx*distance,dz*distance);}else{player.position.x+=dx*distance;player.position.z+=dz*distance;ground.position.x=player.position.x;ground.position.z=player.position.z;}player.rotation.y=Math.atan2(dx,dz);}
+  const seat=mounted?.kind==='bird'?1.85:mounted?1.35:0;
+  avatar.position.y=sitting?sitting.height-sitting.level+(sitting.name==='cama'?.45:-.30):seat+(x||z?Math.abs(Math.sin(now*.012))*.08:0);
+  if(mounted) {
+    if(mounted.kind==='bird') {
+      const altitude=landingBird?0:8;
+      player.position.y+=T.MathUtils.clamp(altitude-player.position.y,-dt*5,dt*4);
+      flap(mounted.g,.66,now*.011);
+    }
+    mounted.g.position.copy(player.position);
+    mounted.g.rotation.y=player.rotation.y;
+    if(landingBird&&player.position.y<=.1) getOff();
+  }if(pet&&!inside){pet.position.lerp(new T.Vector3(player.position.x+1.6,0,player.position.z+1.5),Math.min(1,dt*3))}if(invisible&&now>invisible){invisible=0;avatar.traverse(o=>{if(o.isMesh){o.material.opacity=1;o.material.transparent=false}});say('¡Vuelves a ser visible!')}if(!inside&&player.position.y<1)for(const c of coins){if(!c.g.visible)continue;c.g.rotation.y+=dt*2;if(dist(c.g)<1.3){c.g.visible=false;c.g.userData.collected=true;money++;tone(900)}}if(!inside&&player.position.y<1)for(const d of gems){if(d.g.visible){d.g.rotation.y+=dt;if(dist(d.g)<1.5){d.g.visible=false;d.g.userData.collected=true;diamonds++;tone(1000);say('¡Diamante recogido!')}}}if(!inside){
+    expand();
+    animateWildlife(now);
+    animateFreeAnimals(dt,now);
+    animateVillagers(now);
+    if(!mounted&&!sitting) {
+      const door=now>doorLock && places.find(p=>p.g.visible&&doorDistance(p)<.8);
+      const mount=now>mountLock && nearbyMount(automaticMountRange);
+      if(door && (!mount || doorDistance(door)<dist(mount.g))) enter(door);
+      else if(mount) mountAnimal(mount);
+    }
+  }else {if(player.position.y<.1&&player.position.z>5.85&&Math.abs(player.position.x)<1.2)leave();}sun.position.set(player.position.x+12,30,player.position.z+10);sun.target.position.copy(player.position);if(!questDone&&healed===3&&frozen===3){questDone=true;money+=50;say('¡Misión completada! Eres la guardiana del reino. +50 monedas')}const closeMount=!inside&&!mounted&&!sitting?nearbyMount(manualMountRange):null;
+  const closeSeat=!mounted&&!sitting?seatWithinReach():null;
+  const useLabel=mounted?'Montado':sitting?'Levantar':closeSeat?(closeSeat.name==='cama'?'Tumbar':'Sentar'):closeMount?'Montar':'Usar';
+  if(useButton.textContent!==useLabel) useButton.textContent=useLabel;
+  useButton.disabled=!!mounted;
+  const dismountLabel=mounted?.kind==='bird'?'Aterrizar':'Bajar';
+  if(dismountButton.textContent!==dismountLabel) dismountButton.textContent=dismountLabel;
+  document.querySelector('#near').textContent=sitting?'Pulsa Enter o Levantar para ponerte de pie':closeSeat?(closeSeat.name==='cama'?'Pulsa Enter o Tumbar para tumbarte':'Pulsa Enter o Sentar para sentarte'):inside
+    ? (inside.kind==='castle'?'Escaleras a la derecha':catalog[inside.kind]?'Pulsa un producto para comprarlo':'Cruza la puerta para salir')
+    : mounted ? (mounted.kind==='bird'?'Aterrizar o Espacio para bajar a tierra':'Bajar o Espacio para desmontar')
+    : closeMount ? 'Acércate para subir a '+mountNames[closeMount.kind]+' o pulsa Montar (E)'
+    : places.some(p=>p.g.visible&&doorDistance(p)<2.1)?'Cruza la puerta para entrar':'';
+  stats.textContent=`Monedas: ${money} · Diamantes: ${diamonds} · Pociones: ${potions} · Adoptadas: ${pets}`;quest.textContent=`Misión: animales ${healed}/3 · cristales ${frozen}/3${questDone?' · ¡Completada!':''}`;camera.position.set(player.position.x+Math.sin(angle)*(inside?7:13),(inside?8:10)+player.position.y,player.position.z+Math.cos(angle)*(inside?7:13));camera.lookAt(player.position.x,1+player.position.y,player.position.z);renderer.render(scene,camera);requestAnimationFrame(update)}error.remove();requestAnimationFrame(update);
+}catch(e){error.textContent='No se pudo iniciar el mundo 3D. Prueba Chrome o Edge con aceleración gráfica.';console.error(e)}})();</script>
+</body>
+</html>
